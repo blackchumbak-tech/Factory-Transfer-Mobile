@@ -56,18 +56,32 @@ const tStatus = t => t.stage === 0 ? (sum(t.lines, l => l.loaded) ? 'Loading' : 
 const units = (s, a) => isBig(s, a) ? 1 : .6; // sample: a small carton takes 60% of a big one
 const truckFill = (s, lines, cap, key = 'loaded') => cap ? Math.round(100 * sum(lines, l => l[key] * units(s, l.a)) / cap) : 0;
 const truckClass = (s, lines, key = 'loaded') => { const n = { fast: 0, medium: 0, slow: 0 }; lines.forEach(l => n[art(s, l.a).group] += l[key]); const t = n.fast + n.medium + n.slow; return { n, t, top: t ? Object.keys(n).sort((a, b) => n[b] - n[a])[0] : null }; };
-const score = (s, t) => {
-  const w = s.rules.weights, truck = s.trucks.find(x => x.no === t.truck), total = sum(t.lines, l => l.loaded) || 1, counted = t.stage >= 4;
-  const dmg = sum(t.lines, l => l.damaged), diff = sum(t.lines, l => Math.abs((counted ? l.arrived : l.loaded) - l.loaded)), f = truckFill(s, t.lines, truck?.cap);
-  const ok = t.checks ? sum(t.checks) : null;
-  const parts = [
-    { k: 'placement', name: 'Loaded the right way', max: w.placement, got: ok === null ? null : Math.round(w.placement * ok / 5), note: ok === null ? 'Supervisor checks this before the truck leaves' : ok + ' of 5 checks passed' },
-    { k: 'damage', name: 'Nothing damaged', max: w.damage, got: counted ? Math.round(w.damage * Math.max(0, 1 - dmg / total / .02)) : null, note: counted ? dmg + ' damaged' : 'Known when the warehouse counts' },
-    { k: 'fill', name: 'Truck well filled', max: w.fill, got: Math.round(w.fill * Math.min(1, f / s.rules.target)), note: f + '% full, target ' + s.rules.target + '%' },
-    { k: 'count', name: 'Right cartons', max: w.count, got: counted ? Math.round(w.count * Math.max(0, 1 - diff / total / .02)) : null, note: counted ? diff + ' different from the loading count' : 'Known when the warehouse counts' },
-  ];
-  return { parts, final: counted, got: sum(parts, p => p.got || 0), max: sum(parts, p => p.got === null ? 0 : p.max) };
+// --- loading score, as defined in the warehouse PRD ---
+// Score = 100 - (best possible points - leader's points) / cartons scanned.
+// To change a rule, change it here. "Proposed" rules are not approved yet in the PRD.
+const SCORE = {
+  pre: 100, points: [90, 50, 0],                                                                    // pre-booked, then the truck's own class, next, last
+  order: { fast: ['fast', 'medium', 'slow'], medium: ['medium', 'fast', 'slow'], slow: ['slow', 'fast', 'medium'] }, // confirmed
+  empty: 'fast',        // an empty truck counts as this class
+  ownClass: 'start',    // proposed: 'start' = most cartons already on the truck when loading starts, then fixed. 'empty' = always the class above
+  freezeStock: true,    // proposed: factory stock is saved when loading starts. false = stock of this moment
+  skipPlanned: false,   // cartons planned for another open truck still count as factory stock
+  showFill: true,       // proposed: show how full the truck is beside the score
 };
+// n = cartons on the truck, stock = cartons at the factory, both as { pre, fast, medium, slow }.
+const scoreOf = (n, stock, own = SCORE.empty) => {
+  const order = SCORE.order[own], keys = ['pre', ...order], worth = k => k === 'pre' ? SCORE.pre : SCORE.points[order.indexOf(k)], count = sum(keys, k => n[k] || 0);
+  if (!count) return { got: null, points: 0, best: 0, count, own };
+  let left = count, best = 0;
+  for (const k of keys) { const q = Math.min(left, Math.max(stock[k] || 0, n[k] || 0)); best += q * worth(k); left -= q; }
+  const points = sum(keys, k => (n[k] || 0) * worth(k));
+  return { got: Math.round(100 - (best - points) / count), points, best, count, own };
+};
+const factoryNow = (s, not) => { const r = { pre: 0, fast: 0, medium: 0, slow: 0 }, open = s.transfers.filter(t => t.stage < 2 && t.id !== not);
+  s.articles.forEach(a => { const away = sum(open, t => sum(t.lines.filter(l => l.a === a.id), l => SCORE.skipPlanned ? l.plan : l.loaded)), all = Math.max(0, a.factory - away), p = Math.min(a.pre || 0, all); r.pre += p; r[a.group] += all - p; }); return r; };
+// Saved with the transfer when loading starts.
+const scoreBase = (s, already = [], id) => ({ own: SCORE.ownClass === 'start' && truckClass(s, already).top || SCORE.empty, stock: factoryNow(s, id) });
+const score = (s, t) => { const b = t.base || scoreBase(s, [], t.id), r = scoreOf(mix(s, t.lines), SCORE.freezeStock ? b.stock : factoryNow(s, t.id), b.own); return { ...r, got: t.score ?? r.got, final: t.stage > 0 }; };
 // Load pre-booked cartons first, then fast, medium, slow. Same order as the loading app today.
 const loadOrder = (s, lines) => [...lines].sort((x, y) => (art(s, y.a).pre > 0) - (art(s, x.a).pre > 0) || rank[art(s, x.a).group] - rank[art(s, y.a).group]);
 
@@ -99,5 +113,5 @@ const pickFrom = (s, site, a, q) => {
   for (const x of l) { if (q < 1) break; const n = Math.min(q, x.have); q -= n; out.push({ bin: x.b.id, code: x.b.code, a, q: n }); }
   return out;
 };
-window.Rules = { loadSteps, nextStep, mix, sum, art, isBig, GROUPS, ACCESS, STATE, load, binInfo, space, roomIn, put, suggest, roomFor, inBins, setAside, onRoad, planned, freeAtFactory, STAGES, OWNER, tStatus, units, truckFill, truckClass, score, loadOrder, suggestMoves, pickFrom };
+window.Rules = { loadSteps, nextStep, mix, sum, art, isBig, GROUPS, ACCESS, STATE, load, binInfo, space, roomIn, put, suggest, roomFor, inBins, setAside, onRoad, planned, freeAtFactory, STAGES, OWNER, tStatus, units, truckFill, truckClass, SCORE, scoreOf, scoreBase, score, loadOrder, suggestMoves, pickFrom };
 })();

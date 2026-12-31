@@ -14,6 +14,7 @@ const App = () => {
   <div class=${'phone' + (s.m.lang === 'hi' ? ' hindi' : '')}><div class="screen" inert=${s.m.alert ? '' : undefined}>
     <button type="button" class="demob" onClick=${() => setDemo(true)}>Sample data<span>Demo controls</span></button>
     ${s.m.offline && html`<div class="off" role="status"><${Icon} n="offline" size=${18}/>${t(inn ? 'No internet. Keep working.' : 'No internet')}${s.m.queue > 0 && html`<b>${t('{n} saved on this phone', { n: s.m.queue })}</b>`}</div>`}
+    ${tab && html`<${Head}/>`}
     <main class=${'v ' + (inn ? k : 'login')} ref=${box}><${Guard} key=${inn ? r + s.m.role : 'login'}>${inn ? html`<${V} s=${s} id=${m[2]}/>` : html`<${Login} s=${s}/>`}<//></main>
     ${tab && html`<nav class="tabbar" aria-label="Main">${TABS.map(([x, n, i]) => html`<a key=${x} href=${'#' + x} class=${k === x ? 'on' : ''} aria-current=${k === x ? 'page' : null}><${Icon} n=${i} size=${26}/>${t(n)}</a>`)}</nav>`}
     </div>

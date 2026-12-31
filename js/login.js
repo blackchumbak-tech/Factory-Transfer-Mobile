@@ -16,11 +16,11 @@ const Keys = ({ v, max, set, off }) => {
 };
 const Boxes = ({ v, n, hide, bad }) => html`<div class=${'boxes n' + n + (bad ? ' bad' : '')} role="img" aria-label=${t('{a} of {b} digits typed', { a: v.length, b: n })}>${Array.from({ length: n }, (_, i) => html`<i key=${i} class=${i < v.length ? 'full' : i === v.length ? 'at' : ''}>${v[i] ? (hide ? '•' : v[i]) : ''}</i>`)}</div>`;
 const Err = ({ children }) => html`<p class="lerr" role="alert">${children && html`<${Icon} n="alert" size=${18}/>`}${children}</p>`;
-const Top = ({ back, title, sub }) => html`<div class="ltop">${back ? html`<button type="button" class="ib" aria-label=${t('Back')} onClick=${back}><${Icon} n="left" size=${26}/></button>` : html`<b class="mark">Asian One</b>`}<h1>${title}</h1>${sub && html`<p>${sub}</p>`}</div>`;
+const Top = ({ back, title, sub }) => html`<${Head} back=${back}/><div class="ltop"><h1>${title}</h1>${sub && html`<p>${sub}</p>`}</div>`;
 const Sample = ({ children, onClick }) => html`<button type="button" class="smp" onClick=${onClick}>${children}</button>`;
 const Person = ({ r }) => html`<span class="face" aria-hidden="true"><${Icon} n="user" size=${24}/></span><span><b>${t(PEOPLE[r][0])}</b><small>${t(PEOPLE[r][1])}, ${t(PEOPLE[r][2])}</small></span>`;
 
-const Lang = () => { useDemo([]); return html`<div class="ltop big0"><b class="mark">Asian One</b><h1 lang="hi">अपनी भाषा चुनें</h1><h1>Choose your language</h1></div><div class="pad lang">${[['hi', 'हिन्दी'], ['en', 'English']].map(([k, n]) => html`<button type="button" key=${k} lang=${k} onClick=${() => act(null, s => { s.m.lang = k; s.m.auth.step = 'num'; })}>${n}<${Icon} n="right" size=${26}/></button>`)}</div>`; };
+const Lang = () => { useDemo([]); return html`<${Head}/><div class="ltop big0"><h1 lang="hi">अपनी भाषा चुनें</h1><h1>Choose your language</h1></div><div class="pad lang">${[['hi', 'हिन्दी'], ['en', 'English']].map(([k, n]) => html`<button type="button" key=${k} lang=${k} onClick=${() => act(null, s => { s.m.lang = k; s.m.auth.step = 'num'; })}>${n}<${Icon} n="right" size=${26}/></button>`)}</div>`; };
 
 const Num = ({ s, a }) => {
   const [v, setV] = useState(''), [err, setErr] = useState(''), off = s.m.offline, set = x => { setErr(''); setV(x); };
@@ -57,7 +57,7 @@ const Pin = ({ a }) => {
   <div class="lfoot"><${Keys} v=${v} max=${4} set=${set} off=${v.length === 4}/></div>`;
 };
 
-const Hello = ({ a }) => { useDemo([]); const p = PEOPLE[a.who]; return html`<div class="win"><i><${Icon} n="check" size=${56}/></i><h1>${t('Welcome, {n}', { n: t(p[0]) })}</h1><section class="card1"><h2>${t(p[1])}</h2><p>${t(p[2])}</p></section><p class="lead">${t('Wrong job or place? Tell your Admin.')}</p></div><${Foot}><${Big} onClick=${() => enter(a.who)}>${t('Start work')}<//><//>`; };
+const Hello = ({ a }) => { useDemo([]); const p = PEOPLE[a.who]; return html`<${Head}/><div class="win"><${Star} k="success"/><h1>${t('Welcome, {n}', { n: t(p[0]) })}</h1><section class="card1"><h2>${t(p[1])}</h2><p>${t(p[2])}</p></section><p class="lead">${t('Wrong job or place? Tell your Admin.')}</p></div><${Foot}><${Big} onClick=${() => enter(a.who)}>${t('Start work')}<//><//>`; };
 
 const Who = ({ a }) => { useDemo([]); return html`<${Top} title=${t('Who are you?')} sub=${t('Tap your name.')}/><div class="pad"><ul class="rows ppl">${a.users.map(r => html`<li key=${r}><button type="button" onClick=${() => auth({ step: 'key', who: r, tries: 0 })}><${Person} r=${r}/><${Icon} n="right"/></button></li>`)}</ul><button type="button" class="lineb" onClick=${() => auth({ step: 'num', who: null, forgot: false })}><${Icon} n="plus"/>${t('Another person')}</button></div>`; };
 
@@ -71,11 +71,11 @@ const Key = ({ s, a }) => {
   <div class="lfoot"><${Keys} v=${v} max=${4} set=${set} off=${lock || v.length === 4}/></div>`;
 };
 
-// Log out sits in Me. The work stays on the phone.
-const LogOut = ({ s }) => { const [ask, setAsk] = useState(false); return html`<button type="button" class="outb" onClick=${() => setAsk(true)}>${t('Log out')}</button>
-  ${ask && html`<${Pop} title=${t('Log out?')} onClose=${() => setAsk(false)}><p class="lead">${s.m.offline && s.m.queue > 0 ? t('{n} scans are safe on this phone. They are sent when the internet is back.', { n: s.m.queue }) : t('Your work is saved. The next person can use this phone.')}</p><${Big} onClick=${() => { auth({ in: false, step: 'who', idle: false, tries: 0 }); go('home'); }}>${t('Log out')}<//><${Big} kind="line" onClick=${() => setAsk(false)}>${t('Stay')}<//><//>`}`; };
+// Log out sits in Me and in the header. The work stays on the phone.
+const OutPop = ({ s, onClose }) => html`<${Pop} title=${t('Log out?')} onClose=${onClose}><p class="lead">${s.m.offline && s.m.queue > 0 ? t('{n} scans are safe on this phone. They are sent when the internet is back.', { n: s.m.queue }) : t('Your work is saved. The next person can use this phone.')}</p><${Big} onClick=${() => { auth({ in: false, step: 'who', idle: false, tries: 0 }); go('home'); }}>${t('Log out')}<//><${Big} kind="line" onClick=${onClose}>${t('Stay')}<//><//>`;
+const LogOut = ({ s }) => { const [ask, setAsk] = useState(false); return html`<button type="button" class="outb" onClick=${() => setAsk(true)}>${t('Log out')}</button>${ask && html`<${OutPop} s=${s} onClose=${() => setAsk(false)}/>`}`; };
 const lockIdle = () => act(null, s => { Object.assign(s.m.auth, { in: false, step: 'key', who: s.m.role, idle: true, tries: 0 }); });
 
 const Login = ({ s }) => { const a = s.m.auth, V = { lang: Lang, num: Num, code: Code, pin: Pin, hello: Hello, who: Who, key: Key }[a.step] || Lang; return html`<${V} key=${a.step + (a.who || '')} s=${s} a=${a}/>`; };
-Object.assign(window, { Login, LogOut, lockIdle, enterAs: enter });
+Object.assign(window, { Login, LogOut, OutPop, lockIdle, enterAs: enter });
 })();

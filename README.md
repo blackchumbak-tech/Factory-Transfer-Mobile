@@ -11,11 +11,13 @@ Login, truck loading, supervisor check and seal, receiving, bin inward, carton m
 | Path | What it holds |
 | --- | --- |
 | `index.html` | Loads the app |
+| `img/` | Asian One logo and header icons, from the TailAdmin design system |
 | `css/app.css` | All styles and colours |
+| `js/header.js` | The header: menu, search, notifications, profile |
 | `js/login.js` | Login and log out |
 | `js/screens.js` | Every other screen |
 | `js/core.js` | Shared screen parts and what each scan does |
-| `js/logic.js` | Business rules: load order, bin choice, score |
+| `js/logic.js` | Business rules: load order, bin choice, loading score (`SCORE` holds its settings) |
 | `js/data.js`, `js/start.js` | Sample data |
 | `js/hindi.js` | Hindi words |
 | `js/ui.js`, `js/icons.js`, `js/app.js` | Saved state, icons, the app frame |
@@ -28,4 +30,6 @@ npm install playwright
 npx playwright install chromium
 node tests/flow.cjs
 node tests/login.cjs
+node tests/header.cjs
+node tests/score.cjs
 ```
